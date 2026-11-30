@@ -1,3 +1,4 @@
+using EV06_Funciones_CSharp.Repositories;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,12 +8,15 @@ namespace EV06_Funciones_CSharp.Services
 {
     public class UsuarioService
     {
-        private List<Usuario> usuarios = new List<Usuario>();
+        private readonly IUsuarioRepository _repositorio;
+        public UsuarioService(IUsuarioRepository repositorio) => _repositorio = repositorio;
+        private IReadOnlyList<Usuario> usuarios => _repositorio.ObtenerTodos();
 
         // Agregar usuario
         public void AgregarUsuario(Usuario usuario)
         {
-            usuarios.Add(usuario);
+            if (string.IsNullOrWhiteSpace(usuario.Nombre) || string.IsNullOrWhiteSpace(usuario.Documento)) throw new ArgumentException("Datos del usuario inválidos.");
+            usuario.Id = checked((int)_repositorio.Crear(usuario));
         }
 
         // Eliminar usuario por ID
@@ -25,10 +29,16 @@ namespace EV06_Funciones_CSharp.Services
                 return false;
             }
 
-            return usuarios.Remove(usuario);
+            return _repositorio.Eliminar(id);
         }
 
         // Obtener todos los usuarios
+        public Usuario? ObtenerPorId(int id) => _repositorio.ObtenerPorId(id);
+        public bool Actualizar(Usuario usuario)
+        {
+            if (string.IsNullOrWhiteSpace(usuario.Nombre) || string.IsNullOrWhiteSpace(usuario.Documento)) throw new ArgumentException("Datos del usuario inválidos.");
+            return _repositorio.Actualizar(usuario);
+        }
         public List<Usuario> ObtenerTodos()
         {
             return new List<Usuario>(usuarios);
@@ -58,7 +68,7 @@ namespace EV06_Funciones_CSharp.Services
         // Total de usuarios
         public int TotalUsuarios()
         {
-            return usuarios.Count;
+            return _repositorio.Contar();
         }
 
         // Usuarios activos
