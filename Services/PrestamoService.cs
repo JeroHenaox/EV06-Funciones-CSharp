@@ -1,4 +1,5 @@
 
+using EV06_Funciones_CSharp.Repositories;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,12 +9,15 @@ namespace EV06_Funciones_CSharp.Services
 {
     public class PrestamoService
     {
-        private List<Prestamo> prestamos = new List<Prestamo>();
+        private readonly IPrestamoRepository _repositorio;
+        public PrestamoService(IPrestamoRepository repositorio) => _repositorio = repositorio;
+        private IReadOnlyList<Prestamo> prestamos => _repositorio.ObtenerTodos();
 
         // Agregar préstamo
         public void AgregarPrestamo(Prestamo prestamo)
         {
-            prestamos.Add(prestamo);
+            if (prestamo.LibroId <= 0 || prestamo.UsuarioId <= 0 || prestamo.FechaDevolucionEsperada.Date < prestamo.FechaPrestamo.Date) throw new ArgumentException("Datos del préstamo inválidos.");
+            prestamo.Id = checked((int)_repositorio.Crear(prestamo));
         }
 
         // Eliminar préstamo por ID
@@ -26,10 +30,16 @@ namespace EV06_Funciones_CSharp.Services
                 return false;
             }
 
-            return prestamos.Remove(prestamo);
+            return _repositorio.Eliminar(id);
         }
 
         // Obtener todos los préstamos
+        public Prestamo? ObtenerPorId(int id) => _repositorio.ObtenerPorId(id);
+        public bool Actualizar(Prestamo prestamo)
+        {
+            if (prestamo.LibroId <= 0 || prestamo.UsuarioId <= 0 || prestamo.FechaDevolucionEsperada.Date < prestamo.FechaPrestamo.Date) throw new ArgumentException("Datos del préstamo inválidos.");
+            return _repositorio.Actualizar(prestamo);
+        }
         public List<Prestamo> ObtenerTodos()
         {
             return new List<Prestamo>(prestamos);
@@ -75,13 +85,13 @@ namespace EV06_Funciones_CSharp.Services
         // KPI: total de préstamos
         public int TotalPrestamos()
         {
-            return prestamos.Count;
+            return _repositorio.Contar();
         }
 
         // KPI: préstamos activos
         public int TotalActivos()
         {
-            return BuscarPorEstado(EstadoPrestamo.Activo).Count;
+            return _repositorio.ContarActivos();
         }
 
         // KPI: préstamos vencidos
