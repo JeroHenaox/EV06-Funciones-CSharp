@@ -18,6 +18,9 @@ public class PrestamoRepository : IPrestamoRepository
             validar.CommandText="SELECT COUNT(*) FROM usuarios WHERE id=$id AND activo=1";
             validar.Parameters.AddWithValue("$id",item.UsuarioId);
             if(Convert.ToInt32(validar.ExecuteScalar())!=1) throw new InvalidOperationException("Usuario inexistente o inactivo.");
+            using var disponible=c.CreateCommand(); disponible.Transaction=t;
+            disponible.CommandText="SELECT COUNT(*) FROM libros WHERE id=$id AND disponible=1"; disponible.Parameters.AddWithValue("$id",item.LibroId);
+            if(Convert.ToInt32(disponible.ExecuteScalar())!=1) throw new LibroNoDisponibleException();
             using var cmd=c.CreateCommand(); cmd.Transaction=t;
             cmd.CommandText="INSERT INTO prestamos (libro_id,usuario_id,fecha_prestamo,fecha_limite,fecha_devolucion,estado) VALUES ($libro_id,$usuario_id,$fecha_prestamo,$fecha_limite,$fecha_devolucion,$estado) RETURNING id";
             Parametros(cmd,item); long id=Convert.ToInt64(cmd.ExecuteScalar());
