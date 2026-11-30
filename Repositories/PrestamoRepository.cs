@@ -9,11 +9,25 @@ public class PrestamoRepository : IPrestamoRepository
     public PrestamoRepository(Database database) => _database = database;
     public long Crear(Prestamo item)
     {
+        if (item.Estado != EstadoPrestamo.Activo || item.FechaDevolucion.HasValue) throw new ArgumentException("El préstamo nuevo debe estar activo.");
         using var c = _database.GetConnection();
-        using var cmd = c.CreateCommand();
-        cmd.CommandText = "INSERT INTO prestamos (libro_id,usuario_id,fecha_prestamo,fecha_limite,fecha_devolucion,estado) VALUES ($libro_id,$usuario_id,$fecha_prestamo,$fecha_limite,$fecha_devolucion,$estado) RETURNING id";
-        Parametros(cmd, item);
-        return Convert.ToInt64(cmd.ExecuteScalar());
+        using var t = c.BeginTransaction();
+        try
+        {
+            using var validar = c.CreateCommand(); validar.Transaction=t;
+            validar.CommandText="SELECT COUNT(*) FROM usuarios WHERE id=$id AND activo=1";
+            validar.Parameters.AddWithValue("$id",item.UsuarioId);
+            if(Convert.ToInt32(validar.ExecuteScalar())!=1) throw new InvalidOperationException("Usuario inexistente o inactivo.");
+            using var cmd=c.CreateCommand(); cmd.Transaction=t;
+            cmd.CommandText="INSERT INTO prestamos (libro_id,usuario_id,fecha_prestamo,fecha_limite,fecha_devolucion,estado) VALUES ($libro_id,$usuario_id,$fecha_prestamo,$fecha_limite,$fecha_devolucion,$estado) RETURNING id";
+            Parametros(cmd,item); long id=Convert.ToInt64(cmd.ExecuteScalar());
+            using var libro=c.CreateCommand(); libro.Transaction=t;
+            libro.CommandText="UPDATE libros SET disponible=0 WHERE id=$id AND disponible=1";
+            libro.Parameters.AddWithValue("$id",item.LibroId);
+            if(libro.ExecuteNonQuery()!=1) throw new LibroNoDisponibleException();
+            t.Commit(); return id;
+        }
+        catch { t.Rollback(); throw; }
     }
     public IReadOnlyList<Prestamo> ObtenerTodos()
     {
@@ -36,20 +50,32 @@ public class PrestamoRepository : IPrestamoRepository
     }
     public bool Actualizar(Prestamo item)
     {
-        using var c = _database.GetConnection();
-        using var cmd = c.CreateCommand();
-        cmd.CommandText = "UPDATE prestamos SET libro_id=$libro_id,usuario_id=$usuario_id,fecha_prestamo=$fecha_prestamo,fecha_limite=$fecha_limite,fecha_devolucion=$fecha_devolucion,estado=$estado WHERE id=$id";
-        Parametros(cmd, item);
-        cmd.Parameters.AddWithValue("$id", item.Id);
-        return cmd.ExecuteNonQuery() > 0;
+        using var c=_database.GetConnection(); using var t=c.BeginTransaction();
+        try
+        {
+            using var cmd=c.CreateCommand(); cmd.Transaction=t;
+            cmd.CommandText="UPDATE prestamos SET fecha_limite=$limite, fecha_devolucion=$devolucion, estado=$estado WHERE id=$id AND libro_id=$libro AND usuario_id=$usuario AND fecha_prestamo=$inicio AND fecha_devolucion IS NULL";
+            cmd.Parameters.AddWithValue("$limite",item.FechaDevolucionEsperada.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));
+            cmd.Parameters.AddWithValue("$devolucion",(object?)item.FechaDevolucion?.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture) ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$estado",item.Estado.ToString()); cmd.Parameters.AddWithValue("$id",item.Id);
+            cmd.Parameters.AddWithValue("$libro",item.LibroId); cmd.Parameters.AddWithValue("$usuario",item.UsuarioId);
+            cmd.Parameters.AddWithValue("$inicio",item.FechaPrestamo.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));
+            if(cmd.ExecuteNonQuery()!=1) { t.Rollback(); return false; }
+            if(item.Estado==EstadoPrestamo.Devuelto)
+            {
+                using var libro=c.CreateCommand(); libro.Transaction=t;
+                libro.CommandText="UPDATE libros SET disponible=1 WHERE id=$id"; libro.Parameters.AddWithValue("$id",item.LibroId);
+                if(libro.ExecuteNonQuery()!=1) throw new InvalidOperationException("Libro no encontrado.");
+            }
+            t.Commit(); return true;
+        }
+        catch { t.Rollback(); throw; }
     }
     public bool Eliminar(long id)
     {
-        using var c = _database.GetConnection();
-        using var cmd = c.CreateCommand();
-        cmd.CommandText = "DELETE FROM prestamos WHERE id=$id";
-        cmd.Parameters.AddWithValue("$id", id);
-        return cmd.ExecuteNonQuery() > 0;
+        using var c=_database.GetConnection(); using var cmd=c.CreateCommand();
+        cmd.CommandText="DELETE FROM prestamos WHERE id=$id AND estado='Devuelto'"; cmd.Parameters.AddWithValue("$id",id);
+        return cmd.ExecuteNonQuery()>0;
     }
     public int Contar()
     {
