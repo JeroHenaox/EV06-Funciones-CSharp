@@ -38,7 +38,7 @@ public class LibroRepository : ILibroRepository
     {
         using var c = _database.GetConnection();
         using var cmd = c.CreateCommand();
-        cmd.CommandText = "UPDATE libros SET isbn=$isbn,titulo=$titulo,autor=$autor,anio=$anio,categoria=$categoria,disponible=$disponible WHERE id=$id";
+        cmd.CommandText = "UPDATE libros SET isbn=$isbn,titulo=$titulo,autor=$autor,anio=$anio,categoria=$categoria WHERE id=$id";
         Parametros(cmd, item);
         cmd.Parameters.AddWithValue("$id", item.Id);
         return cmd.ExecuteNonQuery() > 0;
@@ -47,7 +47,7 @@ public class LibroRepository : ILibroRepository
     {
         using var c = _database.GetConnection();
         using var cmd = c.CreateCommand();
-        cmd.CommandText = "DELETE FROM libros WHERE id=$id";
+        cmd.CommandText = "DELETE FROM libros WHERE id=$id AND disponible=1";
         cmd.Parameters.AddWithValue("$id", id);
         return cmd.ExecuteNonQuery() > 0;
     }
