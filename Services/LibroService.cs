@@ -1,4 +1,5 @@
 
+using EV06_Funciones_CSharp.Repositories;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,12 +9,15 @@ namespace EV06_Funciones_CSharp.Services
 {
     public class LibroService
     {
-        private List<Libro> libros = new List<Libro>();
+        private readonly ILibroRepository _repositorio;
+        public LibroService(ILibroRepository repositorio) => _repositorio = repositorio;
+        private IReadOnlyList<Libro> libros => _repositorio.ObtenerTodos();
 
         // Agregar un libro
         public void AgregarLibro(Libro libro)
         {
-            libros.Add(libro);
+            if (string.IsNullOrWhiteSpace(libro.ISBN) || string.IsNullOrWhiteSpace(libro.Titulo) || string.IsNullOrWhiteSpace(libro.Autor) || libro.Anio <= 0) throw new ArgumentException("Datos del libro inválidos.");
+            libro.Id = checked((int)_repositorio.Crear(libro));
         }
 
         // Eliminar un libro por su ID
@@ -26,10 +30,16 @@ namespace EV06_Funciones_CSharp.Services
                 return false;
             }
 
-            return libros.Remove(libro);
+            return _repositorio.Eliminar(id);
         }
 
         // Obtener todos los libros
+        public Libro? ObtenerPorId(int id) => _repositorio.ObtenerPorId(id);
+        public bool Actualizar(Libro libro)
+        {
+            if (string.IsNullOrWhiteSpace(libro.ISBN) || string.IsNullOrWhiteSpace(libro.Titulo) || string.IsNullOrWhiteSpace(libro.Autor) || libro.Anio <= 0) throw new ArgumentException("Datos del libro inválidos.");
+            return _repositorio.Actualizar(libro);
+        }
         public List<Libro> ObtenerTodos()
         {
             return new List<Libro>(libros);
@@ -67,7 +77,7 @@ namespace EV06_Funciones_CSharp.Services
         // KPI: total de libros
         public int TotalLibros()
         {
-            return libros.Count;
+            return _repositorio.Contar();
         }
 
         // KPI: libros disponibles
