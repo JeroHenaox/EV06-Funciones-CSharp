@@ -321,7 +321,7 @@ void CreateLoan()
 {
     var usuario = BuscarUsuario(Pedir("ID o documento del usuario")); var libro = BuscarLibro(Pedir("ID o ISBN del libro"));
     if (!usuario.Activo) throw new InvalidOperationException("Usuario inactivo.");
-    if (!libro.Disponible) throw new InvalidOperationException("Libro no disponible.");
+    if (!libro.Disponible) throw new LibroNoDisponibleException();
     if (!DateTime.TryParseExact(Pedir("Fecha límite (dd/MM/yyyy)"), "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fecha)) throw new ArgumentException("Fecha inválida.");
     var item = new Prestamo(0, usuario.Id, libro.Id, DateTime.Today, fecha); prestamos.AgregarPrestamo(item); Console.WriteLine($"Préstamo registrado. ID: {item.Id}"); Pause();
 }
@@ -333,7 +333,7 @@ void ViewLoanDetail()
 
 void RegisterLoanReturn()
 {
-    var item = BuscarPrestamo(); if (item.FechaDevolucion.HasValue) throw new InvalidOperationException("Ya devuelto."); item.FechaDevolucion=DateTime.Today; item.Estado=EstadoPrestamo.Devuelto; prestamos.Actualizar(item); Console.WriteLine("Devolución registrada."); Pause();
+    var item = BuscarPrestamo(); if (item.FechaDevolucion.HasValue) throw new InvalidOperationException("Ya devuelto."); item.FechaDevolucion=DateTime.Today; item.Estado=EstadoPrestamo.Devuelto; if (!prestamos.Actualizar(item)) throw new InvalidOperationException("No se pudo registrar la devolución."); Console.WriteLine("Devolución registrada."); Pause();
 }
 
 void DeleteLoan()
