@@ -2,8 +2,15 @@ using EV06_Funciones_CSharp.Data;
 using EV06_Funciones_CSharp.Models;
 using EV06_Funciones_CSharp.Repositories;
 using EV06_Funciones_CSharp.Services;
+using EV06_Funciones_CSharp.Tests;
 using Microsoft.Data.Sqlite;
 using System.Globalization;
+
+if (args.Contains("--test-services"))
+{
+    ServicesTesting.Ejecutar();
+    return;
+}
 
 Database database;
 try { database = new Database(); database.Initialize(); }
