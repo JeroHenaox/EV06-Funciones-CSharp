@@ -17,7 +17,7 @@ Console.WriteLine("==================================");
 
 
 
-ShowMainMenu();
+try { ShowMainMenu(); } catch (EndOfStreamException) { Console.WriteLine("Entrada finalizada."); }
 
 void ShowMainMenu()
 {
@@ -489,7 +489,7 @@ int ReadOption(int minimum, int maximum)
 {
     while (true)
     {
-        string entrada = Console.ReadLine() ?? "";
+        string entrada = Console.ReadLine() ?? throw new EndOfStreamException("Entrada finalizada.");
 
         if (int.TryParse(entrada, out int opcion) &&
             opcion >= minimum &&
@@ -506,7 +506,7 @@ string ReadRequiredText()
 {
     while (true)
     {
-        string texto = Console.ReadLine() ?? "";
+        string texto = Console.ReadLine() ?? throw new EndOfStreamException("Entrada finalizada.");
 
         if (!string.IsNullOrWhiteSpace(texto))
         {
@@ -531,4 +531,4 @@ Libro BuscarLibro(string texto) => (int.TryParse(texto,out int id) ? libros.Obte
 Usuario BuscarUsuario(string texto) => (int.TryParse(texto,out int id) ? usuarios.ObtenerPorId(id) : null) ?? usuarios.BuscarPorDocumento(texto) ?? throw new InvalidOperationException("Usuario no encontrado.");
 Prestamo BuscarPrestamo() => prestamos.BuscarPorId(PedirNumero("ID del préstamo")) ?? throw new InvalidOperationException("Préstamo no encontrado.");
 void Mostrar<T>(IEnumerable<T> items) { bool alguno=false; foreach(var item in items) { alguno=true; Console.WriteLine(item switch { Libro l=>l.DetalleCompleto(), Usuario u=>u.DetalleCompleto(), Prestamo p=>p.DetalleCompleto(), _=>item is null ? "" : item.ToString() }); Console.WriteLine(); } if(!alguno) Console.WriteLine("No hay registros."); }
-void Ejecutar(Action accion) { try { accion(); } catch(SqliteException ex) when(ex.SqliteErrorCode==19) { Console.WriteLine(ex.SqliteExtendedErrorCode==2067 ? "ISBN, documento o préstamo duplicado." : "Operación no permitida: restricción de datos o registros relacionados."); Pause(); } catch(Exception ex) { Console.WriteLine("Error: " + ex.Message); Pause(); } }
+void Ejecutar(Action accion) { try { accion(); } catch(SqliteException ex) when(ex.SqliteErrorCode==19) { Console.WriteLine(ex.SqliteExtendedErrorCode==2067 ? "ISBN, documento o préstamo duplicado." : "Operación no permitida: restricción de datos o registros relacionados."); Pause(); } catch(EndOfStreamException) { throw; } catch(Exception ex) { Console.WriteLine("Error: " + ex.Message); Pause(); } }
